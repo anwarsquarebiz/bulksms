@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Settings, CheckCircle2, XCircle } from 'lucide-react';
+import { Settings, CheckCircle2, XCircle, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -63,6 +63,12 @@ export default function SmsProvidersIndex({ providers }: Props) {
                             Configure API credentials for your SMS service providers.
                         </p>
                     </div>
+                    <Button asChild size="sm">
+                        <Link href={smsProviders.create()}>
+                            <Plus className="mr-2 size-4" />
+                            Add Provider
+                        </Link>
+                    </Button>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
