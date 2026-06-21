@@ -59,6 +59,9 @@
         "lint": [
             "pint --parallel"
         ],
+        "wayfinder": [
+            "@php artisan wayfinder:generate --with-form --ansi"
+        ],
         "test:lint": [
             "pint --parallel --test"
         ],

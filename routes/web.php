@@ -47,7 +47,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
 
-    Route::resource('sms-providers', \App\Http\Controllers\SmsProviderController::class)->only(['index', 'edit', 'update']);
+    Route::resource('sms-providers', \App\Http\Controllers\SmsProviderController::class)->only(['index', 'create', 'store', 'edit', 'update']);
 });
 
 require __DIR__.'/settings.php';
