@@ -36,7 +36,7 @@ Replace `{APP_URL}` with your application URL (e.g. `https://yourdomain.com`). T
 - Event: `message.received`
 - Fields used: `payload.from.phone_number`, `payload.to[].phone_number`, `payload.text`, `payload.id`, `payload.media`, `payload.received_at`
 
-**Optional:** Add `TELNYX_PUBLIC_KEY` to `.env` for webhook signature verification.
+**Optional:** Store Telnyx webhook public key on the Telnyx provider credentials (`public_key`) for signature verification.
 
 **Documentation:** [Receiving Webhooks – Telnyx](https://developers.telnyx.com/docs/messaging/messages/receiving-webhooks)
 
@@ -73,12 +73,7 @@ Replace `{APP_URL}` with your application URL (e.g. `https://yourdomain.com`). T
 
 ## Environment Variables
 
-Add to `.env` as needed:
-
-```env
-# Telnyx webhook signature verification (optional)
-TELNYX_PUBLIC_KEY=your_telnyx_public_key_base64
-```
+Webhook public URL comes from `APP_URL` in `.env`. Telnyx Call Control / webhook settings (including optional Ed25519 `public_key`) are stored on the Telnyx SMS provider credentials in the database.
 
 Twilio and SignalWire use the `auth_token` / `api_token` stored in the SMS provider credentials for signature validation.
 
@@ -114,7 +109,7 @@ Inbound messages use the same `sms_messages` table with:
 
 - **CSRF:** Webhook routes (`webhooks/*`) are excluded from CSRF verification.
 - **Signature verification:**
-  - **Telnyx:** Ed25519 (requires `TELNYX_PUBLIC_KEY`)
+  - **Telnyx:** Ed25519 (optional `public_key` on Telnyx provider credentials)
   - **Twilio / SignalWire:** HMAC-SHA1 with auth token
 - Requests with invalid signatures receive HTTP 403.
 

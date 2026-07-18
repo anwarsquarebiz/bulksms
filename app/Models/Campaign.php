@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Campaign extends Model
 {
@@ -17,7 +16,14 @@ class Campaign extends Model
         'user_id',
         'template_id',
         'name',
+        'channel',
         'message',
+        'audio_path',
+        'audio_url',
+        'telnyx_connection_id',
+        'telnyx_media_name',
+        'caller_id',
+        'voicemail_config',
         'sender_id',
         'is_unicode',
         'routing_strategy',
@@ -29,6 +35,8 @@ class Campaign extends Model
         'sent_count',
         'delivered_count',
         'failed_count',
+        'voicemail_dropped_count',
+        'voicemail_failed_count',
         'scheduled_at',
         'started_at',
         'completed_at',
@@ -38,10 +46,21 @@ class Campaign extends Model
         'is_unicode' => 'bool',
         'provider_distribution' => 'array',
         'provider_failover_order' => 'array',
+        'voicemail_config' => 'array',
         'scheduled_at' => 'datetime',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
+
+    public function includesSms(): bool
+    {
+        return in_array($this->channel ?? 'sms', ['sms', 'both'], true);
+    }
+
+    public function includesVoicemail(): bool
+    {
+        return in_array($this->channel ?? 'sms', ['voicemail', 'both'], true);
+    }
 
     public function user(): BelongsTo
     {
@@ -72,6 +91,11 @@ class Campaign extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(SmsMessage::class);
+    }
+
+    public function voicemailDrops(): HasMany
+    {
+        return $this->hasMany(VoicemailDrop::class);
     }
 }
 

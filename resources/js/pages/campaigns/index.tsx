@@ -15,6 +15,7 @@ import type { BreadcrumbItem } from '@/types';
 type Campaign = {
     id: number;
     name: string;
+    channel?: 'sms' | 'voicemail' | 'both';
     message: string;
     status: 'draft' | 'scheduled' | 'sending' | 'completed' | 'failed';
     total_recipients: number;
@@ -69,7 +70,7 @@ export default function CampaignsIndex({ campaigns: campaignsData }: Props) {
                             Campaigns
                         </h1>
                         <p className="text-sm text-muted-foreground">
-                            Manage your SMS campaigns and track their performance.
+                            Manage SMS and ringless voicemail campaigns.
                         </p>
                     </div>
                     <Button asChild size="sm">
@@ -119,6 +120,18 @@ export default function CampaignsIndex({ campaigns: campaignsData }: Props) {
                                                 <CardTitle className="flex items-center gap-2">
                                                     {campaign.name}
                                                     <Badge
+                                                        variant="outline"
+                                                        className="text-xs"
+                                                    >
+                                                        {campaign.channel ===
+                                                        'voicemail'
+                                                            ? 'Voicemail'
+                                                            : campaign.channel ===
+                                                                'both'
+                                                              ? 'SMS + VM'
+                                                              : 'SMS'}
+                                                    </Badge>
+                                                    <Badge
                                                         variant={
                                                             statusConfig[
                                                                 campaign.status
@@ -135,7 +148,10 @@ export default function CampaignsIndex({ campaigns: campaignsData }: Props) {
                                                     </Badge>
                                                 </CardTitle>
                                                 <p className="text-sm text-muted-foreground line-clamp-2">
-                                                    {campaign.message}
+                                                    {campaign.channel ===
+                                                    'voicemail'
+                                                        ? 'Ringless voicemail campaign'
+                                                        : campaign.message}
                                                 </p>
                                             </div>
                                             <Button
