@@ -1,5 +1,13 @@
 import { Head, Link } from '@inertiajs/react';
-import { Inbox, Copy, Check, MessageSquare, ExternalLink } from 'lucide-react';
+import {
+    Inbox,
+    Copy,
+    Check,
+    MessageSquare,
+    ExternalLink,
+    ChevronLeft,
+    ChevronRight,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +22,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { cn } from '@/lib/utils';
 import AppLayout from '@/layouts/app-layout';
 import inbox from '@/routes/inbox';
 import sms from '@/routes/sms';
@@ -35,11 +44,23 @@ type InboxMessage = {
     } | null;
 };
 
+type PaginationLink = {
+    url: string | null;
+    label: string;
+    active: boolean;
+};
+
 type Props = {
     messages: {
         data: InboxMessage[];
-        links: any[];
-        meta: any;
+        links: PaginationLink[];
+        current_page: number;
+        last_page: number;
+        from: number | null;
+        to: number | null;
+        total: number;
+        prev_page_url: string | null;
+        next_page_url: string | null;
     };
     webhookUrls: {
         telnyx: string;
@@ -283,6 +304,129 @@ export default function InboxIndex({ messages, webhookUrls }: Props) {
                                 </div>
                             )}
                         </div>
+
+                        {messages.last_page > 1 && (
+                            <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t pt-4 sm:flex-row">
+                                <p className="text-sm text-muted-foreground">
+                                    Showing{' '}
+                                    <span className="font-medium text-foreground">
+                                        {messages.from ?? 0}
+                                    </span>
+                                    –
+                                    <span className="font-medium text-foreground">
+                                        {messages.to ?? 0}
+                                    </span>{' '}
+                                    of{' '}
+                                    <span className="font-medium text-foreground">
+                                        {messages.total}
+                                    </span>
+                                </p>
+
+                                <div className="flex items-center gap-1">
+                                    {messages.prev_page_url ? (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            asChild
+                                        >
+                                            <Link
+                                                href={messages.prev_page_url}
+                                                preserveScroll
+                                            >
+                                                <ChevronLeft className="size-4" />
+                                                Previous
+                                            </Link>
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled
+                                        >
+                                            <ChevronLeft className="size-4" />
+                                            Previous
+                                        </Button>
+                                    )}
+
+                                    <div className="hidden items-center gap-1 sm:flex">
+                                        {messages.links
+                                            .filter(
+                                                (link) =>
+                                                    link.label !==
+                                                        '&laquo; Previous' &&
+                                                    link.label !==
+                                                        'Previous' &&
+                                                    link.label !==
+                                                        'Next &raquo;' &&
+                                                    link.label !== 'Next',
+                                            )
+                                            .map((link, index) =>
+                                                link.url ? (
+                                                    <Button
+                                                        key={`${link.label}-${index}`}
+                                                        variant={
+                                                            link.active
+                                                                ? 'default'
+                                                                : 'outline'
+                                                        }
+                                                        size="sm"
+                                                        asChild
+                                                        className={cn(
+                                                            'min-w-9 px-2',
+                                                            link.active &&
+                                                                'pointer-events-none',
+                                                        )}
+                                                    >
+                                                        <Link
+                                                            href={link.url}
+                                                            preserveScroll
+                                                            dangerouslySetInnerHTML={{
+                                                                __html: link.label,
+                                                            }}
+                                                        />
+                                                    </Button>
+                                                ) : (
+                                                    <Button
+                                                        key={`${link.label}-${index}`}
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled
+                                                        className="min-w-9 px-2"
+                                                        dangerouslySetInnerHTML={{
+                                                            __html: link.label,
+                                                        }}
+                                                    />
+                                                ),
+                                            )}
+                                    </div>
+
+                                    {messages.next_page_url ? (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            asChild
+                                        >
+                                            <Link
+                                                href={messages.next_page_url}
+                                                preserveScroll
+                                            >
+                                                Next
+                                                <ChevronRight className="size-4" />
+                                            </Link>
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled
+                                        >
+                                            Next
+                                            <ChevronRight className="size-4" />
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
             </div>
