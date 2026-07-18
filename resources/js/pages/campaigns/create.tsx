@@ -23,6 +23,7 @@ type SmsProvider = {
     id: number;
     name: string;
     display_name: string;
+    credentials?: Record<string, string>;
 };
 
 type ContactGroup = {
@@ -37,10 +38,14 @@ type SmsTemplate = {
     message: string;
 };
 
+type Channel = 'sms' | 'voicemail' | 'both';
+
 type Props = {
     providers: SmsProvider[];
     groups: ContactGroup[];
     templates: SmsTemplate[];
+    defaultTelnyxConnectionId?: string | null;
+    publicUrl?: string;
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -58,17 +63,27 @@ export default function CampaignsCreate({
     providers,
     groups,
     templates,
+    defaultTelnyxConnectionId,
 }: Props) {
+    const telnyx = providers.find((p) => p.name === 'telnyx');
     const [routingStrategy, setRoutingStrategy] = useState<
         'single' | 'distribute' | 'failover'
     >('single');
     const [selectedTemplate, setSelectedTemplate] = useState<number | null>(
         null,
     );
+    const [channel, setChannel] = useState<Channel>('sms');
 
     const { data, setData, post, processing, errors } = useForm({
         name: '',
+        channel: 'sms' as Channel,
         message: '',
+        audio: null as File | null,
+        telnyx_connection_id:
+            defaultTelnyxConnectionId ||
+            telnyx?.credentials?.connection_id ||
+            '',
+        caller_id: telnyx?.credentials?.from_number || '',
         sender_id: '',
         is_unicode: false,
         template_id: null as number | null,
@@ -79,6 +94,30 @@ export default function CampaignsCreate({
         group_ids: [] as number[],
         scheduled_at: '',
     });
+
+    const includesSms = channel === 'sms' || channel === 'both';
+    const includesVm = channel === 'voicemail' || channel === 'both';
+
+    const handleChannelChange = (next: Channel) => {
+        setChannel(next);
+        setData('channel', next);
+        if (next !== 'sms' && telnyx) {
+            setData('provider_id', telnyx.id);
+            setData('routing_strategy', 'single');
+            setRoutingStrategy('single');
+            if (!data.telnyx_connection_id) {
+                setData(
+                    'telnyx_connection_id',
+                    defaultTelnyxConnectionId ||
+                        telnyx.credentials?.connection_id ||
+                        '',
+                );
+            }
+            if (!data.caller_id) {
+                setData('caller_id', telnyx.credentials?.from_number || '');
+            }
+        }
+    };
 
     const handleTemplateSelect = (templateId: string) => {
         const template = templates.find((t) => t.id === parseInt(templateId));
@@ -113,6 +152,7 @@ export default function CampaignsCreate({
         e.preventDefault();
         post(campaigns.store().url, {
             preserveScroll: true,
+            forceFormData: includesVm,
         });
     };
 
@@ -146,12 +186,41 @@ export default function CampaignsCreate({
 
                 <Heading
                     title="New Campaign"
-                    description="Create a new SMS campaign to send messages to contact groups."
+                    description="Send SMS, ringless voicemail, or both to contact groups."
                 />
 
                 <Card className="max-w-4xl">
                     <CardContent className="pt-6">
                         <form onSubmit={handleSubmit} className="space-y-6">
+                            <div className="space-y-2">
+                                <Label>Channel</Label>
+                                <div className="flex flex-wrap gap-2">
+                                    {(
+                                        [
+                                            ['sms', 'SMS'],
+                                            ['voicemail', 'Voicemail'],
+                                            ['both', 'SMS + Voicemail'],
+                                        ] as const
+                                    ).map(([value, label]) => (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            onClick={() =>
+                                                handleChannelChange(value)
+                                            }
+                                            className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                                                channel === value
+                                                    ? 'border-primary bg-primary text-primary-foreground'
+                                                    : 'border-input bg-background hover:bg-accent'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                                <InputError message={errors.channel} />
+                            </div>
+
                             <div className="grid gap-4 md:grid-cols-2">
                                 <div className="space-y-2">
                                     <Label htmlFor="name">Campaign Name</Label>
@@ -167,95 +236,187 @@ export default function CampaignsCreate({
                                     <InputError message={errors.name} />
                                 </div>
 
-                                <div className="space-y-2">
-                                    <Label htmlFor="template_id">
-                                        Template (optional)
-                                    </Label>
-                                    <Select
-                                        value={
-                                            selectedTemplate?.toString() || ''
-                                        }
-                                        onValueChange={handleTemplateSelect}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select a template" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {templates.map((template) => (
-                                                <SelectItem
-                                                    key={template.id}
-                                                    value={template.id.toString()}
-                                                >
-                                                    {template.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <InputError
-                                        message={errors.template_id as string}
-                                    />
-                                </div>
+                                {includesSms && (
+                                    <div className="space-y-2">
+                                        <Label htmlFor="template_id">
+                                            Template (optional)
+                                        </Label>
+                                        <Select
+                                            value={
+                                                selectedTemplate?.toString() ||
+                                                ''
+                                            }
+                                            onValueChange={handleTemplateSelect}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select a template" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {templates.map((template) => (
+                                                    <SelectItem
+                                                        key={template.id}
+                                                        value={template.id.toString()}
+                                                    >
+                                                        {template.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <InputError
+                                            message={
+                                                errors.template_id as string
+                                            }
+                                        />
+                                    </div>
+                                )}
                             </div>
 
-                            <div className="space-y-2">
-                                <Label htmlFor="message">Message</Label>
-                                <Textarea
-                                    id="message"
-                                    placeholder="Enter your message here..."
-                                    rows={6}
-                                    value={data.message}
-                                    onChange={(e) =>
-                                        setData('message', e.target.value)
-                                    }
-                                    required
-                                    maxLength={1600}
-                                />
-                                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                    <span>
-                                        {data.message.length} / 1600 characters
-                                    </span>
-                                    <label className="flex items-center gap-2">
-                                        <input
-                                            type="checkbox"
-                                            checked={data.is_unicode}
+                            {includesSms && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="message">Message</Label>
+                                    <Textarea
+                                        id="message"
+                                        placeholder="Enter your message here..."
+                                        rows={6}
+                                        value={data.message}
+                                        onChange={(e) =>
+                                            setData('message', e.target.value)
+                                        }
+                                        required={includesSms}
+                                        maxLength={1600}
+                                    />
+                                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                        <span>
+                                            {data.message.length} / 1600
+                                            characters
+                                        </span>
+                                        <label className="flex items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                checked={data.is_unicode}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'is_unicode',
+                                                        e.target.checked,
+                                                    )
+                                                }
+                                                className="rounded border-input"
+                                            />
+                                            Unicode support
+                                        </label>
+                                    </div>
+                                    <InputError message={errors.message} />
+                                </div>
+                            )}
+
+                            {includesVm && (
+                                <div className="space-y-4 rounded-md border p-4">
+                                    <p className="text-sm font-medium">
+                                        Ringless voicemail
+                                    </p>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="audio">
+                                            Audio file (mp3 / wav / ogg)
+                                        </Label>
+                                        <Input
+                                            id="audio"
+                                            type="file"
+                                            accept=".mp3,.wav,.ogg,audio/*"
                                             onChange={(e) =>
                                                 setData(
-                                                    'is_unicode',
-                                                    e.target.checked,
+                                                    'audio',
+                                                    e.target.files?.[0] ?? null,
                                                 )
                                             }
-                                            className="rounded border-input"
+                                            required={includesVm}
                                         />
-                                        Unicode support
-                                    </label>
+                                        <InputError message={errors.audio} />
+                                    </div>
+                                    <div className="grid gap-4 md:grid-cols-2">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="caller_id">
+                                                Caller ID
+                                            </Label>
+                                            <Input
+                                                id="caller_id"
+                                                value={data.caller_id}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'caller_id',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="+15551234567"
+                                                required={includesVm}
+                                            />
+                                            <InputError
+                                                message={
+                                                    errors.caller_id as string
+                                                }
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="telnyx_connection_id">
+                                                Telnyx Connection ID
+                                            </Label>
+                                            <Input
+                                                id="telnyx_connection_id"
+                                                value={
+                                                    data.telnyx_connection_id
+                                                }
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'telnyx_connection_id',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Call Control application ID"
+                                                required={includesVm}
+                                            />
+                                            <InputError
+                                                message={
+                                                    errors.telnyx_connection_id as string
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+                                    {!telnyx && (
+                                        <p className="text-xs text-destructive">
+                                            Add an active Telnyx provider before
+                                            running voicemail campaigns.
+                                        </p>
+                                    )}
                                 </div>
-                                <InputError message={errors.message} />
-                            </div>
+                            )}
 
                             <div className="grid gap-4 md:grid-cols-2">
-                                <div className="space-y-2">
-                                    <Label htmlFor="sender_id">
-                                        Sender ID (optional)
-                                    </Label>
-                                    <Input
-                                        id="sender_id"
-                                        placeholder="YourBrand"
-                                        maxLength={11}
-                                        value={data.sender_id}
-                                        onChange={(e) =>
-                                            setData(
-                                                'sender_id',
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                    <p className="text-xs text-muted-foreground">
-                                        Up to 11 alphanumeric characters
-                                    </p>
-                                    <InputError
-                                        message={errors.sender_id as string}
-                                    />
-                                </div>
+                                {includesSms && (
+                                    <div className="space-y-2">
+                                        <Label htmlFor="sender_id">
+                                            Sender ID (optional)
+                                        </Label>
+                                        <Input
+                                            id="sender_id"
+                                            placeholder="YourBrand"
+                                            maxLength={11}
+                                            value={data.sender_id}
+                                            onChange={(e) =>
+                                                setData(
+                                                    'sender_id',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            Up to 11 alphanumeric characters
+                                        </p>
+                                        <InputError
+                                            message={
+                                                errors.sender_id as string
+                                            }
+                                        />
+                                    </div>
+                                )}
 
                                 <div className="space-y-2">
                                     <Label htmlFor="scheduled_at">
@@ -273,7 +434,7 @@ export default function CampaignsCreate({
                                                 )
                                             }
                                         />
-                                        <Calendar className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                                        <Calendar className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                                     </div>
                                     <p className="text-xs text-muted-foreground">
                                         Leave empty to start immediately
@@ -286,223 +447,266 @@ export default function CampaignsCreate({
                                 </div>
                             </div>
 
-                            <div className="space-y-2">
-                                <Label>Routing Strategy</Label>
-                                <div className="flex gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            handleRoutingStrategyChange('single')
-                                        }
-                                        className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
-                                            routingStrategy === 'single'
-                                                ? 'border-primary bg-primary text-primary-foreground'
-                                                : 'border-input bg-background hover:bg-accent'
-                                        }`}
-                                    >
-                                        Single Provider
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            handleRoutingStrategyChange(
-                                                'distribute',
-                                            )
-                                        }
-                                        className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
-                                            routingStrategy === 'distribute'
-                                                ? 'border-primary bg-primary text-primary-foreground'
-                                                : 'border-input bg-background hover:bg-accent'
-                                        }`}
-                                    >
-                                        Distribute
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            handleRoutingStrategyChange(
-                                                'failover',
-                                            )
-                                        }
-                                        className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
-                                            routingStrategy === 'failover'
-                                                ? 'border-primary bg-primary text-primary-foreground'
-                                                : 'border-input bg-background hover:bg-accent'
-                                        }`}
-                                    >
-                                        Failover
-                                    </button>
-                                </div>
-                                <InputError
-                                    message={
-                                        errors.routing_strategy as string
-                                    }
-                                />
-                            </div>
-
-                            {routingStrategy === 'single' && (
-                                <div className="space-y-2">
-                                    <Label htmlFor="provider_id">Provider</Label>
-                                    <Select
-                                        value={data.provider_id?.toString() || ''}
-                                        onValueChange={(value) =>
-                                            setData(
-                                                'provider_id',
-                                                parseInt(value),
-                                            )
-                                        }
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {providers.map((provider) => (
-                                                <SelectItem
-                                                    key={provider.id}
-                                                    value={provider.id.toString()}
-                                                >
-                                                    {provider.display_name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <InputError
-                                        message={errors.provider_id as string}
-                                    />
-                                </div>
-                            )}
-
-                            {routingStrategy === 'distribute' && (
-                                <div className="space-y-2">
-                                    <Label>Provider Distribution (%)</Label>
-                                    <div className="space-y-2 rounded-md border p-4">
-                                        {providers.map((provider) => {
-                                            const percentage =
-                                                data.provider_distribution[
-                                                    provider.id.toString()
-                                                ] || 0;
-                                            return (
-                                                <div
-                                                    key={provider.id}
-                                                    className="flex items-center gap-2"
-                                                >
-                                                    <Label className="w-32 text-sm">
-                                                        {provider.display_name}
-                                                    </Label>
-                                                    <Input
-                                                        type="number"
-                                                        min="0"
-                                                        max="100"
-                                                        value={percentage}
-                                                        onChange={(e) =>
-                                                            handleDistributionChange(
-                                                                provider.id,
-                                                                parseInt(
-                                                                    e.target
-                                                                        .value,
-                                                                ) || 0,
-                                                            )
-                                                        }
-                                                        className="w-24"
-                                                    />
-                                                    <span className="text-xs text-muted-foreground">
-                                                        %
-                                                    </span>
-                                                </div>
-                                            );
-                                        })}
-                                        <p className="text-xs text-muted-foreground">
-                                            Total: {totalDistribution}%
-                                            {totalDistribution !== 100 &&
-                                                ' (should equal 100%)'}
-                                        </p>
+                            {includesSms && (
+                                <>
+                                    <div className="space-y-2">
+                                        <Label>Routing Strategy</Label>
+                                        <div className="flex flex-wrap gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleRoutingStrategyChange(
+                                                        'single',
+                                                    )
+                                                }
+                                                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                                                    routingStrategy === 'single'
+                                                        ? 'border-primary bg-primary text-primary-foreground'
+                                                        : 'border-input bg-background hover:bg-accent'
+                                                }`}
+                                            >
+                                                Single Provider
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleRoutingStrategyChange(
+                                                        'distribute',
+                                                    )
+                                                }
+                                                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                                                    routingStrategy ===
+                                                    'distribute'
+                                                        ? 'border-primary bg-primary text-primary-foreground'
+                                                        : 'border-input bg-background hover:bg-accent'
+                                                }`}
+                                            >
+                                                Distribute
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleRoutingStrategyChange(
+                                                        'failover',
+                                                    )
+                                                }
+                                                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                                                    routingStrategy ===
+                                                    'failover'
+                                                        ? 'border-primary bg-primary text-primary-foreground'
+                                                        : 'border-input bg-background hover:bg-accent'
+                                                }`}
+                                            >
+                                                Failover
+                                            </button>
+                                        </div>
+                                        <InputError
+                                            message={
+                                                errors.routing_strategy as string
+                                            }
+                                        />
                                     </div>
-                                    <InputError
-                                        message={
-                                            errors.provider_distribution as string
-                                        }
-                                    />
-                                </div>
-                            )}
 
-                            {routingStrategy === 'failover' && (
-                                <div className="space-y-2">
-                                    <Label>Failover Order</Label>
-                                    <p className="text-xs text-muted-foreground">
-                                        Drag to reorder providers (first is
-                                        primary, others are fallbacks)
-                                    </p>
-                                    <div className="space-y-2 rounded-md border p-4">
-                                        {providers.map((provider, index) => {
-                                            const currentOrder =
-                                                data.provider_failover_order;
-                                            const currentIndex =
-                                                currentOrder.indexOf(
-                                                    provider.id,
-                                                );
-                                            return (
-                                                <div
-                                                    key={provider.id}
-                                                    className="flex items-center gap-2"
-                                                >
-                                                    <span className="text-xs text-muted-foreground w-8">
-                                                        {currentIndex >= 0
-                                                            ? currentIndex + 1
-                                                            : '-'}
-                                                    </span>
-                                                    <Label className="flex-1 text-sm">
-                                                        {provider.display_name}
-                                                    </Label>
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() => {
-                                                            const newOrder =
-                                                                currentOrder.includes(
+                                    {routingStrategy === 'single' && (
+                                        <div className="space-y-2">
+                                            <Label htmlFor="provider_id">
+                                                Provider
+                                            </Label>
+                                            <Select
+                                                value={
+                                                    data.provider_id?.toString() ||
+                                                    ''
+                                                }
+                                                onValueChange={(value) =>
+                                                    setData(
+                                                        'provider_id',
+                                                        parseInt(value),
+                                                    )
+                                                }
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {providers.map(
+                                                        (provider) => (
+                                                            <SelectItem
+                                                                key={
+                                                                    provider.id
+                                                                }
+                                                                value={provider.id.toString()}
+                                                            >
+                                                                {
+                                                                    provider.display_name
+                                                                }
+                                                            </SelectItem>
+                                                        ),
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                            <InputError
+                                                message={
+                                                    errors.provider_id as string
+                                                }
+                                            />
+                                        </div>
+                                    )}
+
+                                    {routingStrategy === 'distribute' && (
+                                        <div className="space-y-2">
+                                            <Label>
+                                                Provider Distribution (%)
+                                            </Label>
+                                            <div className="space-y-2 rounded-md border p-4">
+                                                {providers.map((provider) => {
+                                                    const percentage =
+                                                        data
+                                                            .provider_distribution[
+                                                            provider.id.toString()
+                                                        ] || 0;
+                                                    return (
+                                                        <div
+                                                            key={provider.id}
+                                                            className="flex items-center gap-2"
+                                                        >
+                                                            <Label className="w-32 text-sm">
+                                                                {
+                                                                    provider.display_name
+                                                                }
+                                                            </Label>
+                                                            <Input
+                                                                type="number"
+                                                                min="0"
+                                                                max="100"
+                                                                value={
+                                                                    percentage
+                                                                }
+                                                                onChange={(
+                                                                    e,
+                                                                ) =>
+                                                                    handleDistributionChange(
+                                                                        provider.id,
+                                                                        parseInt(
+                                                                            e
+                                                                                .target
+                                                                                .value,
+                                                                        ) || 0,
+                                                                    )
+                                                                }
+                                                                className="w-24"
+                                                            />
+                                                            <span className="text-xs text-muted-foreground">
+                                                                %
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })}
+                                                <p className="text-xs text-muted-foreground">
+                                                    Total: {totalDistribution}%
+                                                    {totalDistribution !==
+                                                        100 &&
+                                                        ' (should equal 100%)'}
+                                                </p>
+                                            </div>
+                                            <InputError
+                                                message={
+                                                    errors.provider_distribution as string
+                                                }
+                                            />
+                                        </div>
+                                    )}
+
+                                    {routingStrategy === 'failover' && (
+                                        <div className="space-y-2">
+                                            <Label>Failover Order</Label>
+                                            <p className="text-xs text-muted-foreground">
+                                                First is primary; others are
+                                                fallbacks
+                                            </p>
+                                            <div className="space-y-2 rounded-md border p-4">
+                                                {providers.map((provider) => {
+                                                    const currentOrder =
+                                                        data.provider_failover_order;
+                                                    const currentIndex =
+                                                        currentOrder.indexOf(
+                                                            provider.id,
+                                                        );
+                                                    return (
+                                                        <div
+                                                            key={provider.id}
+                                                            className="flex items-center gap-2"
+                                                        >
+                                                            <span className="w-8 text-xs text-muted-foreground">
+                                                                {currentIndex >=
+                                                                0
+                                                                    ? currentIndex +
+                                                                      1
+                                                                    : '-'}
+                                                            </span>
+                                                            <Label className="flex-1 text-sm">
+                                                                {
+                                                                    provider.display_name
+                                                                }
+                                                            </Label>
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                onClick={() => {
+                                                                    const newOrder =
+                                                                        currentOrder.includes(
+                                                                            provider.id,
+                                                                        )
+                                                                            ? currentOrder.filter(
+                                                                                  (
+                                                                                      id,
+                                                                                  ) =>
+                                                                                      id !==
+                                                                                      provider.id,
+                                                                              )
+                                                                            : [
+                                                                                  ...currentOrder,
+                                                                                  provider.id,
+                                                                              ];
+                                                                    handleFailoverOrderChange(
+                                                                        newOrder,
+                                                                    );
+                                                                }}
+                                                            >
+                                                                {currentOrder.includes(
                                                                     provider.id,
                                                                 )
-                                                                    ? currentOrder.filter(
-                                                                          (
-                                                                              id,
-                                                                          ) =>
-                                                                              id !==
-                                                                              provider.id,
-                                                                      )
-                                                                    : [
-                                                                          ...currentOrder,
-                                                                          provider.id,
-                                                                      ];
-                                                            handleFailoverOrderChange(
-                                                                newOrder,
-                                                            );
-                                                        }}
-                                                    >
-                                                        {currentOrder.includes(
-                                                            provider.id,
-                                                        )
-                                                            ? 'Remove'
-                                                            : 'Add'}
-                                                    </Button>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                    <InputError
-                                        message={
-                                            errors.provider_failover_order as string
-                                        }
-                                    />
-                                </div>
+                                                                    ? 'Remove'
+                                                                    : 'Add'}
+                                                            </Button>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                            <InputError
+                                                message={
+                                                    errors.provider_failover_order as string
+                                                }
+                                            />
+                                        </div>
+                                    )}
+                                </>
+                            )}
+
+                            {includesVm && !includesSms && telnyx && (
+                                <input
+                                    type="hidden"
+                                    name="provider_id"
+                                    value={telnyx.id}
+                                />
                             )}
 
                             <div className="space-y-2">
                                 <Label>Target Contact Groups</Label>
                                 <div className="flex flex-wrap gap-2">
                                     {groups.map((group) => {
-                                        const checked = data.group_ids.includes(
-                                            group.id,
-                                        );
+                                        const checked =
+                                            data.group_ids.includes(group.id);
                                         return (
                                             <button
                                                 key={group.id}
@@ -516,7 +720,8 @@ export default function CampaignsCreate({
                                                         : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'
                                                 }`}
                                             >
-                                                {group.name} ({group.contacts_count})
+                                                {group.name} (
+                                                {group.contacts_count})
                                             </button>
                                         );
                                     })}
@@ -532,6 +737,8 @@ export default function CampaignsCreate({
                                 />
                             </div>
 
+                            <InputError message={errors.error as string} />
+
                             <div className="flex items-center justify-end gap-2 pt-2">
                                 <Button type="submit" disabled={processing}>
                                     {data.scheduled_at
@@ -546,4 +753,3 @@ export default function CampaignsCreate({
         </AppLayout>
     );
 }
-

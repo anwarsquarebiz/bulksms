@@ -111,12 +111,24 @@ class SmsProviderController extends Controller
                     'credentials.api_key' => 'required|string',
                     'credentials.messaging_profile_id' => 'nullable|string',
                     'credentials.from_number' => 'nullable|string',
+                    'credentials.connection_id' => 'nullable|string',
+                    'credentials.public_key' => 'nullable|string',
+                    'credentials.beep_webhook_secret' => 'nullable|string',
+                    'credentials.voicemail_queue' => 'nullable|string|max:64',
+                    'credentials.use_amd' => 'nullable|boolean',
+                    'credentials.use_local_beep' => 'nullable|boolean',
                 ]);
 
                 return [
                     'api_key' => $credInput['api_key'] ?? '',
                     'messaging_profile_id' => $credInput['messaging_profile_id'] ?? '',
                     'from_number' => $credInput['from_number'] ?? '',
+                    'connection_id' => $credInput['connection_id'] ?? '',
+                    'public_key' => $credInput['public_key'] ?? '',
+                    'beep_webhook_secret' => $credInput['beep_webhook_secret'] ?? '',
+                    'voicemail_queue' => $credInput['voicemail_queue'] ?: 'voicemail',
+                    'use_amd' => filter_var($credInput['use_amd'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                    'use_local_beep' => filter_var($credInput['use_local_beep'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 ];
 
             case 'twilio':

@@ -56,6 +56,12 @@ export default function SmsProvidersCreate({ providerTypes }: Props) {
             api_key: '',
             messaging_profile_id: '',
             from_number: '',
+            connection_id: '',
+            public_key: '',
+            beep_webhook_secret: '',
+            voicemail_queue: 'voicemail',
+            use_amd: true,
+            use_local_beep: false,
             account_sid: '',
             auth_token: '',
             project_id: '',
@@ -148,6 +154,138 @@ export default function SmsProvidersCreate({ providerTypes }: Props) {
                                     errors['credentials.from_number'] as string
                                 }
                             />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="connection_id">
+                                Call Control Connection ID
+                            </Label>
+                            <Input
+                                id="connection_id"
+                                value={data.credentials.connection_id || ''}
+                                onChange={(e) =>
+                                    setData('credentials', {
+                                        ...data.credentials,
+                                        connection_id: e.target.value,
+                                    })
+                                }
+                                placeholder="Required for ringless voicemail"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Telnyx Call Control Application ID used for
+                                voicemail drop campaigns.
+                            </p>
+                            <InputError
+                                message={
+                                    errors[
+                                        'credentials.connection_id'
+                                    ] as string
+                                }
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="public_key">
+                                Webhook Public Key (optional)
+                            </Label>
+                            <Input
+                                id="public_key"
+                                value={data.credentials.public_key || ''}
+                                onChange={(e) =>
+                                    setData('credentials', {
+                                        ...data.credentials,
+                                        public_key: e.target.value,
+                                    })
+                                }
+                                placeholder="Base64 Ed25519 public key"
+                            />
+                            <InputError
+                                message={
+                                    errors['credentials.public_key'] as string
+                                }
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="voicemail_queue">
+                                Voicemail Queue Name
+                            </Label>
+                            <Input
+                                id="voicemail_queue"
+                                value={
+                                    data.credentials.voicemail_queue ||
+                                    'voicemail'
+                                }
+                                onChange={(e) =>
+                                    setData('credentials', {
+                                        ...data.credentials,
+                                        voicemail_queue: e.target.value,
+                                    })
+                                }
+                                placeholder="voicemail"
+                            />
+                            <InputError
+                                message={
+                                    errors[
+                                        'credentials.voicemail_queue'
+                                    ] as string
+                                }
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="beep_webhook_secret">
+                                Beep Webhook Secret (optional)
+                            </Label>
+                            <Input
+                                id="beep_webhook_secret"
+                                type="password"
+                                value={
+                                    data.credentials.beep_webhook_secret || ''
+                                }
+                                onChange={(e) =>
+                                    setData('credentials', {
+                                        ...data.credentials,
+                                        beep_webhook_secret: e.target.value,
+                                    })
+                                }
+                                placeholder="For local beep sidecar"
+                            />
+                            <InputError
+                                message={
+                                    errors[
+                                        'credentials.beep_webhook_secret'
+                                    ] as string
+                                }
+                            />
+                        </div>
+                        <div className="flex flex-wrap gap-6">
+                            <label className="flex items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    checked={
+                                        data.credentials.use_amd !== false
+                                    }
+                                    onChange={(e) =>
+                                        setData('credentials', {
+                                            ...data.credentials,
+                                            use_amd: e.target.checked,
+                                        })
+                                    }
+                                    className="rounded border-input"
+                                />
+                                Use Premium AMD
+                            </label>
+                            <label className="flex items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    checked={!!data.credentials.use_local_beep}
+                                    onChange={(e) =>
+                                        setData('credentials', {
+                                            ...data.credentials,
+                                            use_local_beep: e.target.checked,
+                                        })
+                                    }
+                                    className="rounded border-input"
+                                />
+                                Use local beep detection
+                            </label>
                         </div>
                     </>
                 );

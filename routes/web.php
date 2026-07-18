@@ -12,6 +12,7 @@ use Laravel\Fortify\Features;
 // Webhooks - must be public (no auth) for provider callbacks
 Route::prefix('webhooks')->name('webhooks.')->group(function () {
     Route::post('telnyx', [TelnyxWebhookController::class, 'handle'])->name('telnyx');
+    Route::post('telnyx/beep', [TelnyxWebhookController::class, 'beep'])->name('telnyx.beep');
     Route::post('twilio', [TwilioWebhookController::class, 'handle'])->name('twilio');
     Route::post('signalwire', [SignalWireWebhookController::class, 'handle'])->name('signalwire');
 });
