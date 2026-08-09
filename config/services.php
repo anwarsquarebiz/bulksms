@@ -35,4 +35,21 @@ return [
         ],
     ],
 
+    'shopify' => [
+        'webhook_secret' => env('SHOPIFY_WEBHOOK_SECRET'),
+        'sms_user_id' => env('SHOPIFY_SMS_USER_ID'),
+        'payment_link' => env(
+            'SHOPIFY_PAYMENT_LINK',
+            'https://buy.stripe.com/eVq6oI7x6gpOg9bafm4ZG00'
+        ),
+        'order_created_sms_template' => "Hi [FIRST_NAME], your payment for Order #[ORDER_NUMBER] of \$[AMOUNT] is pending.\n\n"
+            ."To complete your payment:\n\n"
+            ."1. Open the secure payment link below.\n"
+            ."2. Enter the exact amount of \$[AMOUNT].\n"
+            ."3. Choose your preferred payment method, including Card or Cash App, and complete the payment.\n\n"
+            ."Payment link:\n"
+            ."[PAYMENT_LINK]\n\n"
+            .'Thank you for your order!',
+    ],
+
 ];
